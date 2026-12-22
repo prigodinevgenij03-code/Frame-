@@ -6,7 +6,6 @@ on:
     branches: [main]
     paths:
       - "FRAME_android_project_v0.3.1_buildable.zip"
-      - ".github/workflows/build-apk.yml"
 
 permissions:
   contents: read
@@ -17,38 +16,30 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
       - name: Verify and extract FRAME source
         run: |
           test -s FRAME_android_project_v0.3.1_buildable.zip
           unzip -t FRAME_android_project_v0.3.1_buildable.zip
           unzip -q FRAME_android_project_v0.3.1_buildable.zip -d .
-
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-
       - name: Install Android SDK packages
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
-
       - name: Check source integrity
         working-directory: FRAME
         run: python3 VERIFY_PROJECT.py
-
       - name: Run unit tests and build debug APK
         working-directory: FRAME
         run: gradle --no-daemon testDebugUnitTest assembleDebug
-
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
