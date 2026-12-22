@@ -4,6 +4,8 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths:
+      - "FRAME_source_bundle.b64"
 
 permissions:
   contents: read
@@ -12,36 +14,41 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Locate Android project
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Decode and verify project archive
         run: |
-          if [ -f FRAME_android_project_v0.3.1_buildable.zip ]; then
-            unzip -q FRAME_android_project_v0.3.1_buildable.zip -d project
-          elif [ -f settings.gradle ] || [ -f settings.gradle.kts ]; then
-            mkdir -p project
-            cp -R . project/source
-          else
-            echo "Upload FRAME_android_project_v0.3.1_buildable.zip to the repository root first."
-            exit 1
-          fi
-      - uses: actions/setup-java@v4
+          test -s FRAME_source_bundle.b64
+          base64 --decode FRAME_source_bundle.b64 > FRAME_source_bundle.zip
+          unzip -t FRAME_source_bundle.zip
+          unzip -q FRAME_source_bundle.zip -d .
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
-      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
-      - name: Build debug APK
-        run: |
-          ROOT=project
-          if [ -d project/FRAME ]; then ROOT=project/FRAME; fi
-          if [ -d project/source ]; then ROOT=project/source; fi
-          cd "$ROOT"
-          gradle --no-daemon assembleDebug
-      - uses: actions/upload-artifact@v4
+
+      - name: Run unit tests and build debug APK
+        working-directory: FRAME
+        run: gradle --no-daemon testDebugUnitTest assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
           name: FRAME-debug-apk
-          path: project/**/build/outputs/apk/debug/*.apk
+          path: FRAME/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
