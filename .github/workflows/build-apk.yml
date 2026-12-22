@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "FRAME_android_project_v0.3.1_buildable.zip"
+      - "FRAME_android_project_v0.3.2_buildable.zip"
 
 permissions:
   contents: read
@@ -13,33 +13,45 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Verify source archive checksum
+        run: |
+          echo "474c8372c54bf1588cf6807759e80f68cc413e581b9fd31c6d7eba2116afb5c8  FRAME_android_project_v0.3.2_buildable.zip" | sha256sum --check
+
       - name: Verify and extract FRAME source
         run: |
-          test -s FRAME_android_project_v0.3.1_buildable.zip
-          unzip -t FRAME_android_project_v0.3.1_buildable.zip
-          unzip -q FRAME_android_project_v0.3.1_buildable.zip -d .
+          unzip -t FRAME_android_project_v0.3.2_buildable.zip
+          unzip -q FRAME_android_project_v0.3.2_buildable.zip -d .
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+
       - name: Install Android SDK packages
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
+
       - name: Check source integrity
         working-directory: FRAME
         run: python3 VERIFY_PROJECT.py
+
       - name: Run unit tests and build debug APK
         working-directory: FRAME
-        run: gradle --no-daemon testDebugUnitTest assembleDebug
+        run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
